@@ -64,6 +64,17 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
 #edc{width:min(300px,80vw);height:min(300px,80vw);background:repeating-conic-gradient(#888 0 25%,#aaa 0 50%) 0 0/20px 20px;border-radius:10px;touch-action:none}
 #ed input[type=text]{width:min(300px,80vw);padding:9px;border-radius:10px;border:0;font:inherit}
 #sticks video{width:64px;height:64px;object-fit:contain}
+
+.m{-webkit-user-select:none;user-select:none}
+.q{border-right:3px solid #0b6b5c;background:#0001;padding:3px 6px;border-radius:6px;margin-bottom:3px;font-size:12px;color:var(--sub);cursor:pointer}
+.rx{font-size:13px;background:var(--panel);border-radius:10px;padding:0 6px;margin-top:2px;display:inline-block}
+#rb{display:none;background:var(--panel);padding:6px 12px;font-size:13px;color:var(--sub);border-top:1px solid #0001;align-items:center;gap:8px}
+#rb button{background:none;font-size:16px;color:var(--sub)}
+#sh{display:none;position:fixed;inset:0;background:#0007;z-index:25;align-items:flex-end}
+#shb{background:var(--panel);width:100%;border-radius:16px 16px 0 0;padding:12px;display:flex;flex-direction:column;gap:6px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+#shb button{background:var(--them);color:var(--txt);padding:12px;border-radius:10px;font-size:16px}
+#shb .rr{display:flex;justify-content:space-around}
+#shb .rr button{font-size:28px;background:none;padding:4px}
 </style>
 </head>
 <body>
@@ -73,6 +84,7 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
   <h1>شات إحنا الاتنين</h1>
   <button class="gbtn" id="gin">الدخول بحساب Google</button>
   <div id="err"></div>
+  <div id="ver2" style="opacity:.5;font-size:12px"></div>
 </div>
 
 <div id="app">
@@ -80,10 +92,12 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
     <div class="av" id="hav">💚</div>
     <div><div class="nm" id="hnm">...</div><div class="st" id="hst"></div></div>
     <div class="sp"></div>
-    <button id="out">خروج</button>
+    <span id="ver" style="font-size:10px;opacity:.6"></span><button id="bsq" style="font-size:18px">🔍</button><button id="bex" style="font-size:18px">💾</button><button id="out">خروج</button>
   </header>
+  <div id="sqb" style="display:none;padding:6px 10px;background:var(--panel)"><input id="sq" placeholder="بحث في الرسايل" style="width:100%;padding:8px 12px;border:0;border-radius:18px;font:inherit;background:var(--them);color:var(--txt)"></div>
   <div id="msgs"></div>
   <div id="sticks"></div>
+  <div id="rb"><span id="rbt" style="flex:1"></span><button id="rbx">✕</button></div>
   <div id="bar">
     <button class="ib" id="bst">😊</button>
     <button class="ib" id="bph">📷</button>
@@ -96,6 +110,7 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="sfile" accept="image/*" hidden>
   <input type="file" id="vfile" accept="video/*" hidden>
+  <div id="sh"><div id="shb"></div></div>
   <div id="ed"><canvas id="edc" width="512" height="512"></canvas>
     <input type="text" id="edt" placeholder="كتابة على الستيكر (اختياري)">
     <div style="display:flex;gap:10px;align-items:center">🔍<input type="range" id="edz" min="20" max="400" value="100"><input type="color" id="edcol" value="#ffffff"></div>
@@ -128,6 +143,8 @@ const NAMES = {"aelsaied673@gmail.com":"أحمد","alaaaiman316@gmail.com":"خط
 /* ============================== */
 
 const $ = id => document.getElementById(id);
+const APP_VERSION = '2.1';
+$('ver').textContent = 'v' + APP_VERSION; $('ver2').textContent = 'v' + APP_VERSION;
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
 let me = null, other = null, unsubs = [];
@@ -160,6 +177,58 @@ const fmtD = d => d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',mon
 const key = e => e.replace(/[^a-z0-9]/gi,'_');
 
 const vcache = new Map();
+let replyTo = null;
+function clearReply(){ replyTo = null; $('rb').style.display = 'none'; }
+function setReply(id, m){
+  const pv = m.type === 'text' ? (m.text||'').slice(0,60) : ({image:'📷 صورة',audio:'🎤 صوت',video:'🎥 فيديو'}[m.type] || 'ستيكر');
+  replyTo = {id, from:m.from, p:pv}; $('rbt').textContent = '↩ رد على: ' + pv; $('rb').style.display = 'flex'; $('txt').focus();
+}
+$('rbx').onclick = clearReply;
+function applySearch(){
+  const q = $('sq').value.trim().toLowerCase();
+  document.querySelectorAll('#msgs .m').forEach(e => e.style.display = (!q || (e.dataset.t||'').includes(q)) ? '' : 'none');
+  document.querySelectorAll('#msgs .day').forEach(e => e.style.display = q ? 'none' : '');
+}
+$('sq').oninput = applySearch;
+$('bsq').onclick = () => { const b = $('sqb'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; if (b.style.display === 'block') $('sq').focus(); else { $('sq').value=''; applySearch(); } };
+function attachLP(el, id, m, mine){
+  let t; const open = () => openSheet(id, m, mine);
+  el.addEventListener('touchstart', () => { t = setTimeout(open, 500); }, {passive:true});
+  ['touchend','touchmove','touchcancel'].forEach(e => el.addEventListener(e, () => clearTimeout(t), {passive:true}));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
+}
+function openSheet(id, m, mine){
+  if (m.deleted) return;
+  const b = $('shb'), close = () => { $('sh').style.display='none'; }; b.innerHTML = '';
+  const rr = document.createElement('div'); rr.className = 'rr';
+  ['❤️','👍','😂','😮','😢','🙏'].forEach(e => { const x = document.createElement('button'); x.textContent = e; x.onclick = () => { const cur = (m.reactions||{})[key(me)]; db.collection('messages').doc(id).update({['reactions.'+key(me)]: cur === e ? firebase.firestore.FieldValue.delete() : e}); close(); }; rr.appendChild(x); });
+  b.appendChild(rr);
+  const add = (l, f) => { const x = document.createElement('button'); x.textContent = l; x.onclick = () => { close(); f(); }; b.appendChild(x); };
+  add('↩ رد', () => setReply(id, m));
+  if (m.type === 'text') add('📋 نسخ', () => navigator.clipboard && navigator.clipboard.writeText(m.text));
+  if (mine && m.type === 'text') add('✏️ تعديل', () => { const t = prompt('تعديل الرسالة', m.text); if (t && t.trim() && t.trim() !== m.text) db.collection('messages').doc(id).update({text:t.trim(), edited:true}); });
+  if (mine) add('🗑️ حذف للطرفين', () => delMsg(id, m));
+  $('sh').style.display = 'flex'; $('sh').onclick = e => { if (e.target === $('sh')) close(); };
+}
+async function delMsg(id, m){
+  if (!confirm('تمسح الرسالة للطرفين؟')) return;
+  const D = firebase.firestore.FieldValue.delete();
+  try {
+    if (m.type === 'video' && m.vid) { const s = await db.collection('blobs').doc(m.vid).collection('p').get(); const bt = db.batch(); s.docs.forEach(d => bt.delete(d.ref)); await bt.commit(); }
+    await db.collection('messages').doc(id).update({deleted:true, text:D, data:D, audio:D, poster:D, reactions:D, reply:D});
+  } catch(e){ alert('فشل الحذف'); }
+}
+$('bex').onclick = async () => {
+  ovShow('جاري تجهيز النسخة...');
+  try {
+    const s = await db.collection('messages').orderBy('ts').get();
+    const T = {image:'[صورة]',audio:'[رسالة صوتية]',video:'[فيديو]',sticker:'[ستيكر]',vsticker:'[ستيكر فيديو]',asticker:'[ستيكر صوتي]'};
+    const L = s.docs.map(d => { const m = d.data(), t = m.ts ? m.ts.toDate().toLocaleString('ar-EG') : '', w = NAMES[m.from] || m.from.split('@')[0];
+      const c = m.deleted ? '[محذوفة]' : m.type === 'text' ? m.text : (T[m.type]||'') + (m.text ? ' ' + m.text : ''); return '[' + t + '] ' + w + ': ' + c; }).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L], {type:'text/plain;charset=utf-8'})); a.download = 'chat-backup.txt'; a.click();
+  } catch(e){ alert('فشل التصدير'); }
+  ovHide();
+};
 let lastSnap = null, needRender = false;
 const playing = () => [...$('msgs').querySelectorAll('audio,video')].some(m => !m.paused && !m.ended && !m.loop);
 ['pause','ended'].forEach(ev => document.addEventListener(ev, () => { if (needRender && !playing()) { needRender = false; if (typeof renderMsgs === 'function' && lastSnap) renderMsgs(lastSnap); } }, true));
@@ -245,14 +314,19 @@ function start(){
       else if (m.type === 'asticker') { const b = document.createElement('button'); b.className='asb'; b.textContent = '🔊 ' + (m.label||'صوت'); b.onclick = () => new Audio(m.data).play(); el.appendChild(b); }
       else if (m.type === 'vsticker') { const v = document.createElement('video'); v.className='vs'; v.src = m.data; v.loop = true; v.playsInline = true; if (m.snd) { v.poster = m.poster||''; v.onclick = () => { v.muted = false; v.paused ? v.play() : v.pause(); }; } else { v.muted = true; v.autoplay = true; } el.appendChild(v); }
       else if (m.type === 'sticker') { if (m.emoji){const s=document.createElement('div');s.className='em';s.textContent=m.emoji;el.appendChild(s);} else {const i=new Image();i.src=m.data;el.appendChild(i);} }
-      if (m.type !== 'sticker' && m.type !== 'vsticker'){
+      if (m.deleted) { el.textContent = '🚫 تم حذف هذه الرسالة'; el.style.opacity = '.6'; el.className = 'm' + (mine?' me':''); }
+      el.dataset.id = doc.id; el.dataset.t = m.deleted ? '' : (m.text||'').toLowerCase();
+      if (m.reply && !m.deleted) { const q = document.createElement('div'); q.className = 'q'; q.textContent = (m.reply.from === me ? 'أنت: ' : '') + m.reply.p; q.onclick = () => { const t = $('msgs').querySelector('[data-id="'+m.reply.id+'"]'); if (t) t.scrollIntoView({block:'center'}); }; el.insertBefore(q, el.firstChild); }
+      if (m.type !== 'sticker' && m.type !== 'vsticker' && !m.deleted){
         const mt = document.createElement('div'); mt.className = 'meta';
-        mt.innerHTML = fmtT(d) + (mine ? ' <span class="tick '+(m.read?'r':'')+'">'+(m.read?'✓✓':'✓')+'</span>' : '');
+        mt.innerHTML = (m.edited ? 'معدّلة · ' : '') + fmtT(d) + (mine ? ' <span class="tick '+(m.read?'r':'')+'">'+(m.read?'✓✓':'✓')+'</span>' : '');
         el.appendChild(mt);
       }
+      if (m.reactions && !m.deleted && Object.keys(m.reactions).length) { const r = document.createElement('div'); r.className = 'rx'; r.textContent = Object.values(m.reactions).join(' '); el.appendChild(r); }
+      attachLP(el, doc.id, m, mine);
       box.appendChild(el);
     });
-    if (atBottom || snap.metadata.hasPendingWrites) box.scrollTop = box.scrollHeight;
+    applySearch(); if (atBottom || snap.metadata.hasPendingWrites) box.scrollTop = box.scrollHeight;
     if (unread.length && document.visibilityState === 'visible') {
       const b = db.batch(); unread.slice(0,400).forEach(r => b.update(r,{read:true})); b.commit().catch(()=>{});
     }
@@ -275,7 +349,8 @@ function start(){
 }
 
 function send(obj){
-  return db.collection('messages').add({from:me, read:false, ts:firebase.firestore.FieldValue.serverTimestamp(), ...obj});
+  const o = {from:me, read:false, ts:firebase.firestore.FieldValue.serverTimestamp(), ...(replyTo ? {reply:replyTo} : {}), ...obj};
+  clearReply(); return db.collection('messages').add(o);
 }
 
 // text
@@ -374,11 +449,12 @@ function renderSticks(){
 $('bst').onclick = () => { const p=$('sticks'); p.style.display = p.style.display==='block'?'none':'block'; };
 function pick(accept, multi, cb){ const i = $('sfile'); i.accept = accept; i.multiple = multi; i.onchange = e => { const f = [...e.target.files]; e.target.value=''; if (f.length) cb(f); }; i.click(); }
 async function addMenu(){
-  const k = await ov('إضافة ستيكر', ['🖼️ صورة ثابتة (تعديل)','🎞️ متحرك / ستيكرات واتساب','🎬 فيديو (بدون صوت)','🎬 فيديو بصوت','🔊 صوت','إلغاء']);
+  const k = await ov('إضافة ستيكر', ['🖼️ صورة ثابتة (تعديل)','🎞️ متحرك / ستيكرات واتساب','🎬 فيديو (بدون صوت)','🎬 فيديو بصوت','🎤 تسجيل صوت','📁 ملف صوت','إلغاء']);
   if (k === 0) pick('image/*', false, f => edOpen(f[0]));
   else if (k === 1) pick('.webp,.gif,.png,.jpg,.jpeg,.wastickers,.zip,image/*', true, importFiles);
   else if (k === 2 || k === 3) pick('video/*', false, f => addVid(f[0], k === 3));
   else if (k === 4) addAudio();
+  else if (k === 5) pick('audio/*,.opus,.mp3,.m4a,.ogg,.aac,.wav', false, f => addAudioFile(f[0]));
 }
 async function addAudio(){
   try {
@@ -388,6 +464,16 @@ async function addAudio(){
     const label = prompt('اسم الستيكر؟', 'صوت') || 'صوت';
     await db.collection('stickers').add({kind:'audio', data:d, label, pack:'صوتيات', by:me});
   } catch(e){ alert('اسمح للتطبيق بالميكروفون'); }
+}
+async function addAudioFile(f){
+  try {
+    const n = f.name.toLowerCase(), b = new Blob([f], {type: f.type || (n.endsWith('.opus') ? 'audio/ogg' : 'audio/mpeg')});
+    const d = await readDU(b); if (d.length > 850000) throw new Error('الملف كبير، لازم يكون قصير (حوالي 10 ثواني)');
+    const dur = await new Promise(r => { const a = new Audio(d); a.onloadedmetadata = () => r(a.duration); a.onerror = () => r(-1); });
+    if (dur < 0) throw new Error('الملف ده مش مدعوم'); if (dur > 15) throw new Error('أقصى مدة 15 ثانية');
+    const label = prompt('اسم الستيكر؟', f.name.replace(/\.\w+$/, '').slice(0, 20)) || 'صوت';
+    await db.collection('stickers').add({kind:'audio', data:d, label, pack:'صوتيات', by:me});
+  } catch(e){ alert(e.message || 'فشل'); }
 }
 async function addVid(f, snd){
   try {
