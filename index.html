@@ -97,6 +97,15 @@ body[data-b=grad] .m.me{background:linear-gradient(135deg,var(--bar),var(--me));
 .sw.on{outline:3px solid var(--bar)}
 #pvw{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:12px;min-height:110px}
 #dn{display:none;position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;background:var(--bar);color:#fff;z-index:5;box-shadow:0 2px 6px #0005}
+
+body[data-s=r] .m.me{align-self:flex-start}body[data-s=r] .m:not(.me){align-self:flex-end}
+#cl{display:none;position:fixed;inset:0;z-index:40;background:#111;color:#fff;flex-direction:column;align-items:center}
+#clv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#clw{position:absolute;top:80px;left:12px;width:100px;border-radius:10px;z-index:2;display:none}
+#clt{position:relative;z-index:3;font-size:20px;margin-top:100px;text-align:center;text-shadow:0 0 6px #000;padding:0 20px}
+#clb{position:relative;z-index:3;display:flex;gap:14px;margin-top:auto;margin-bottom:calc(40px + env(safe-area-inset-bottom))}
+#clb button{width:64px;height:64px;border-radius:50%;font-size:24px;background:#fff3;color:#fff}
+#cld{background:#d33!important}#cla{background:#2a2!important}
 </style>
 </head>
 <body>
@@ -115,7 +124,7 @@ body[data-b=grad] .m.me{background:linear-gradient(135deg,var(--bar),var(--me));
     <div class="av" id="hav">💚</div>
     <div><div class="nm" id="hnm">...</div><div class="st" id="hst"></div></div>
     <div class="sp"></div>
-    <button id="bse" style="font-size:18px">⚙️</button><span id="ver" style="font-size:10px;opacity:.6"></span><button id="bsq" style="font-size:18px">🔍</button><button id="bex" style="font-size:18px">💾</button><button id="out">خروج</button>
+    <button id="bcl" style="font-size:18px">📞</button><button id="bcv" style="font-size:18px">📹</button><button id="bse" style="font-size:18px">⚙️</button><span id="ver" style="font-size:10px;opacity:.6"></span><button id="bsq" style="font-size:18px">🔍</button><button id="bex" style="font-size:18px">💾</button><button id="out">خروج</button>
   </header>
   <div id="sqb" style="display:none;padding:6px 10px;background:var(--panel)"><input id="sq" placeholder="بحث في الرسايل" style="width:100%;padding:8px 12px;border:0;border-radius:18px;font:inherit;background:var(--them);color:var(--txt)"></div>
   <div id="msgs"></div>
@@ -133,6 +142,7 @@ body[data-b=grad] .m.me{background:linear-gradient(135deg,var(--bar),var(--me));
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="sfile" accept="image/*" hidden>
   <input type="file" id="vfile" accept="video/*" hidden>
+  <div id="cl"><video id="clv" autoplay playsinline></video><video id="clw" autoplay playsinline muted></video><div id="clt"></div><div id="clb"><button id="cla">✅</button><button id="clm">🎙️</button><button id="clc">📷</button><button id="cld">⛔</button></div></div>
   <div id="st"></div>
   <button id="dn">⬇</button>
   <div id="sh"><div id="shb"></div></div>
@@ -168,10 +178,12 @@ const NAMES = {"aelsaied673@gmail.com":"أحمد","alaaaiman316@gmail.com":"خط
 /* ============================== */
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '2.2';
+const APP_VERSION = '3.0';
 $('ver').textContent = 'v' + APP_VERSION; $('ver2').textContent = 'v' + APP_VERSION;
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 let me = null, other = null, unsubs = [];
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
@@ -215,7 +227,7 @@ const TN = [['auto','تلقائي'],['green','أخضر'],['dark','ليلي'],['r
 const FONTS = {sys:'', Cairo:"'Cairo',sans-serif", Tajawal:"'Tajawal',sans-serif", Amiri:"'Amiri',serif", Almarai:"'Almarai',sans-serif"};
 const BN = [['round','عادي'],['soft','دائري'],['square','حاد'],['glass','زجاجي'],['outline','إطار'],['grad','متدرّج']];
 const PBG = ['#efeae2','#ffffff','#101820','#fde2e4','#d0f0ff','#e2ffe5','#fff7cc'].map(c => 'c:' + c).concat(['linear-gradient(160deg,#a18cd1,#fbc2eb)','linear-gradient(160deg,#0f2027,#2c5364)','linear-gradient(160deg,#ff9a9e,#fad0c4)','linear-gradient(160deg,#84fab0,#8fd3f4)','linear-gradient(160deg,#fddb92,#d1fdff)','linear-gradient(160deg,#232526,#414345)'].map(g => 'g:' + g));
-let S = {theme:'auto', bg:'n', font:'sys', size:16, b:'round', meC:'', thC:''};
+let S = {side:'l', theme:'auto', bg:'n', font:'sys', size:16, b:'round', meC:'', thC:''};
 try { S = Object.assign(S, JSON.parse(localStorage.getItem('cs') || '{}')); } catch(e){}
 const lum = h => { const n = parseInt(h.slice(1), 16); return (0.299*(n>>16) + 0.587*((n>>8)&255) + 0.114*(n&255)) / 255; };
 function bgCss(b){ return !b || b === 'n' ? '' : b[0] === 'i' ? 'linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)), url("' + b.slice(2) + '") center/cover' : b.slice(2); }
@@ -225,7 +237,7 @@ function applyS(){
   document.querySelector('meta[name=theme-color]').content = t ? t.bar : '#0b6b5c';
   [['meC','me','meT'],['thC','them','thT']].forEach(([a,v,tv]) => { if (S[a]) { r.setProperty('--' + v, S[a]); r.setProperty('--' + tv, lum(S[a]) > 0.6 ? '#111' : '#fff'); } else r.removeProperty('--' + tv); });
   r.setProperty('--mf', FONTS[S.font] || 'inherit'); r.setProperty('--ms', S.size + 'px');
-  document.body.dataset.b = S.b; $('msgs').style.background = bgCss(S.bg);
+  document.body.dataset.b = S.b; document.body.dataset.s = S.side; $('msgs').style.background = bgCss(S.bg);
 }
 let svT; function saveS(){ localStorage.setItem('cs', JSON.stringify(S)); clearTimeout(svT); svT = setTimeout(() => { if (me) db.collection('settings').doc(key(me)).set({s:JSON.stringify(S)}).catch(()=>{}); }, 600); }
 function openSettings(){
@@ -236,10 +248,11 @@ function openSettings(){
     '<h4>الخلفية</h4><div class="g"><button class="chip ' + (S.bg === 'n' ? 'on' : '') + '" data-k="bg" data-v="n">بدون</button>' + PBG.map((b, i) => '<button class="sw ' + (S.bg === b ? 'on' : '') + '" data-i="' + i + '" style="background:' + b.slice(2) + '"></button>').join('') + '<button class="chip" id="bgu">🖼️ صورة من المعرض</button></div>' +
     '<h4>الخط</h4><div class="g">' + chips('font', [['sys','النظام'],['Cairo','Cairo'],['Tajawal','Tajawal'],['Amiri','Amiri'],['Almarai','Almarai']], 1) + '</div>' +
     '<div class="g" style="margin-top:8px">حجم الخط <input type="range" id="fsz" min="13" max="26" value="' + S.size + '"> <span id="fsv">' + S.size + '</span></div>' +
-    '<h4>شكل الرسايل</h4><div class="g">' + chips('b', BN) + '</div>' +
+    '<h4>مكان رسايلي</h4><div class="g">' + chips('side', [['l','شمال'],['r','يمين']]) + '</div><h4>الإشعارات</h4><div class="g"><button class="chip" id="ntf">🔔 تفعيل الإشعارات</button></div><h4>شكل الرسايل</h4><div class="g">' + chips('b', BN) + '</div>' +
     '<h4>ألوان الفقاعات</h4><div class="g">رسايلي <input type="color" id="cme" value="' + cur + '"> رسايلها <input type="color" id="cth" value="' + cur2 + '"> <button class="chip" id="crs">رجوع للأصل</button></div>' +
     '<h4>معاينة</h4><div id="pvw"><div class="m">أهلاً 👋 دي رسالة منها</div><div class="m me">وده شكل رسايلي</div></div>';
   $('pvw').style.background = bgCss(S.bg);
+  $('ntf').onclick = async () => { if (!window.Notification) return alert('الإشعارات مش مدعومة هنا'); const r = await Notification.requestPermission(); alert(r === 'granted' ? 'اتفعّلت الإشعارات' : 'الإشعارات مقفولة، فعّلها من إعدادات التطبيق'); };
   $('stx').onclick = () => { $('st').style.display = 'none'; };
   $('bgu').onclick = () => pick('image/*', false, async f => { let d = await resize(f[0], 1000, 'image/jpeg', 0.6); if (d.length > 450000) d = await resize(f[0], 700, 'image/jpeg', 0.5); S.bg = 'i:' + d; saveS(); applyS(); openSettings(); });
   $('crs').onclick = () => { S.meC = S.thC = ''; saveS(); applyS(); openSettings(); };
@@ -253,6 +266,94 @@ $('bse').onclick = openSettings;
 $('msgs').addEventListener('scroll', () => { const m = $('msgs'); $('dn').style.display = m.scrollHeight - m.scrollTop - m.clientHeight > 300 ? 'block' : 'none'; });
 $('dn').onclick = () => { const m = $('msgs'); m.scrollTop = m.scrollHeight; };
 applyS();
+document.addEventListener('click', () => { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); }, {once:true});
+let firstSnap = true;
+function notify(t, b, tag){ if (!window.Notification || Notification.permission !== 'granted') return; navigator.serviceWorker.ready.then(r => r.showNotification(t, {body:b, icon:'/icon-192.png', tag, renotify:true, vibrate:[200,100,200]})).catch(()=>{}); }
+function notifyNew(snap){
+  if (firstSnap) { firstSnap = false; return; } if (!document.hidden) return;
+  snap.docChanges().forEach(c => { if (c.type !== 'added') return; const m = c.doc.data(); if (m.from === me || m.deleted) return;
+    notify(NAMES[m.from] || 'رسالة جديدة', m.type === 'text' ? m.text : ({image:'📷 صورة', audio:'🎤 صوت', video:'🎥 فيديو', call:'📞 مكالمة'}[m.type] || 'ستيكر'), 'msg'); });
+}
+// ===== calls =====
+const ICE = {iceServers:[{urls:'stun:stun.l.google.com:19302'}, {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'], username:'openrelayproject', credential:'openrelayproject'}]};
+let pc = null, ls = null, rs = null, cid = null, inCall = false, isCaller = false, ckind = 'audio', inc = null, lastCid = null, pend = [], unI = null, ringT = null, acx = null, tmo = null, tick = null, t0 = 0, recR = null, recP = null, recCap = null;
+const cref = () => db.collection('calls').doc('current');
+function ringing(on){ clearInterval(ringT); if (!on) return; const b = () => { try { acx = acx || new AudioContext(); const o = acx.createOscillator(), g = acx.createGain(); o.frequency.value = 520; g.gain.value = .15; o.connect(g); g.connect(acx.destination); o.start(); o.stop(acx.currentTime + .4); } catch(e){} if (navigator.vibrate) navigator.vibrate([300,200,300]); }; b(); ringT = setInterval(b, 1800); }
+function clShow(txt, inbound){ $('cl').style.display = 'flex'; $('clt').textContent = txt; $('cla').style.display = inbound ? '' : 'none'; $('clm').style.display = $('clc').style.display = inbound ? 'none' : ''; $('clc').style.display = !inbound && ckind === 'video' ? '' : 'none'; $('clw').style.display = !inbound && ckind === 'video' ? 'block' : 'none'; $('clv').style.opacity = ckind === 'video' ? 1 : 0; }
+const getMedia = k => navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}, video: k === 'video' ? {facingMode:'user', width:{ideal:640}} : false});
+function makePC(){
+  pc = new RTCPeerConnection(ICE); pend = []; rs = null;
+  ls.getTracks().forEach(t => pc.addTrack(t, ls)); $('clw').srcObject = ls;
+  pc.ontrack = e => { rs = e.streams[0]; $('clv').srcObject = rs; };
+  pc.onicecandidate = e => { if (e.candidate) cref().collection('ice').add({from:me, cid, c:JSON.stringify(e.candidate)}).catch(()=>{}); };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected' && !t0) connected(); if (pc.connectionState === 'failed') endCall('failed'); };
+  unI = cref().collection('ice').where('cid', '==', cid).onSnapshot(sn => sn.docChanges().forEach(c => { if (c.type !== 'added') return; const d = c.doc.data(); if (d.from === me) return; const cand = JSON.parse(d.c); if (pc && pc.remoteDescription) pc.addIceCandidate(cand).catch(()=>{}); else pend.push(cand); }));
+}
+const flush = () => { pend.forEach(c => pc.addIceCandidate(c).catch(()=>{})); pend = []; };
+function connected(){
+  t0 = Date.now(); clearTimeout(tmo); ringing(false);
+  tick = setInterval(() => { const s = Math.floor((Date.now()-t0)/1000); $('clt').textContent = '🔴 جاري تسجيل المكالمة • ' + Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }, 1000);
+  if (isCaller) startRec();
+}
+function startRec(){
+  try {
+    const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+    [ls, rs].forEach(st => { if (st && st.getAudioTracks().length) ac.createMediaStreamSource(new MediaStream(st.getAudioTracks())).connect(dest); });
+    const tr = [...dest.stream.getAudioTracks(), ...(ckind === 'video' && rs ? rs.getVideoTracks() : [])];
+    const mt = (ckind === 'video' ? ['video/webm;codecs=vp8,opus','video/webm','video/mp4'] : ['audio/webm;codecs=opus','audio/mp4','audio/webm']).find(t => MediaRecorder.isTypeSupported(t)) || '';
+    const mr = new MediaRecorder(new MediaStream(tr), {...(mt ? {mimeType:mt} : {}), audioBitsPerSecond:24000, videoBitsPerSecond:200000});
+    const ch = []; mr.ondataavailable = e => e.data.size && ch.push(e.data); mr.start(2000); recR = {mr, ch, ac};
+    recCap = setTimeout(() => { recP = stopRec(); }, (ckind === 'video' ? 5 : 30) * 60000);
+  } catch(e){ recR = null; }
+}
+function stopRec(){
+  return new Promise(res => { if (!recR) return res(null); const {mr, ch, ac} = recR; recR = null; clearTimeout(recCap);
+    const fin = () => { ac.close().catch(()=>{}); res(ch.length ? new Blob(ch, {type:(mr.mimeType || 'audio/webm').split(';')[0]}) : null); };
+    mr.onstop = fin; if (mr.state !== 'inactive') mr.stop(); else fin(); });
+}
+async function startCall(k){
+  if (inCall) return;
+  try { ls = await getMedia(k); } catch(e){ alert('اسمح للتطبيق بالميكروفون' + (k === 'video' ? ' والكاميرا' : '')); return; }
+  inCall = true; isCaller = true; ckind = k; cid = String(Date.now()); t0 = 0; lastCid = cid;
+  try { const o = await cref().collection('ice').get(); const b = db.batch(); o.docs.forEach(d => b.delete(d.ref)); await b.commit(); } catch(e){}
+  makePC(); const off = await pc.createOffer(); await pc.setLocalDescription(off);
+  await cref().set({state:'ringing', from:me, kind:k, cid, offer:{type:off.type, sdp:off.sdp}, answer:null});
+  clShow('📞 بيرن...', false); tmo = setTimeout(() => { if (inCall && !t0) endCall('missed'); }, 45000);
+}
+async function acceptCall(){
+  const d = inc; ringing(false); inc = null;
+  try { ls = await getMedia(d.kind); } catch(e){ alert('اسمح للتطبيق بالميكروفون'); declineCall(d); return; }
+  inCall = true; isCaller = false; ckind = d.kind; cid = d.cid; t0 = 0; lastCid = cid;
+  makePC(); await pc.setRemoteDescription(d.offer); flush();
+  const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+  await cref().update({state:'active', answer:{type:a.type, sdp:a.sdp}}); clShow('بيتوصّل...', false);
+}
+function declineCall(d){ ringing(false); inc = null; $('cl').style.display = 'none'; cref().update({state:'ended'}).catch(()=>{}); }
+async function endCall(why){
+  if (!inCall) return; inCall = false; clearTimeout(tmo); clearInterval(tick); ringing(false);
+  const dur = t0 ? Math.round((Date.now() - t0) / 1000) : 0, k = ckind, caller = isCaller; t0 = 0;
+  if (why !== 'remote') cref().update({state:'ended'}).catch(()=>{});
+  const blob = caller ? await (recP || stopRec()) : null; recP = null;
+  try { pc && pc.close(); } catch(e){} if (ls) ls.getTracks().forEach(t => t.stop()); if (unI) unI(); pc = null; ls = null; rs = null; $('cl').style.display = 'none';
+  if (!caller) return;
+  let rec = {};
+  if (dur > 0 && blob) { try { const du = await readDU(blob), SZ = 700000, n = Math.ceil(du.length / SZ); if (n <= 60) { const id = db.collection('blobs').doc().id; for (let i = 0; i < n; i += 3) await Promise.all([...Array(Math.min(3, n-i)).keys()].map(q => { const j = i+q; return db.collection('blobs').doc(id).collection('p').doc(String(j).padStart(4,'0')).set({i:j, d:du.slice(j*SZ,(j+1)*SZ)}); })); rec = {vid:id, n}; } } catch(e){} }
+  send({type:'call', kind:k, dur, ...rec});
+}
+function initCalls(){
+  unsubs.push(cref().onSnapshot(async sn => {
+    const d = sn.data(); if (!d) return;
+    if (d.state === 'ringing' && d.from !== me && !inCall && d.cid !== lastCid) {
+      lastCid = d.cid; inc = d; ckind = d.kind; clShow('📞 ' + (NAMES[d.from] || 'مكالمة') + ' بتتصل بيك' + (d.kind === 'video' ? ' (فيديو)' : ''), true); ringing(true);
+      if (document.hidden) notify('📞 مكالمة واردة', (NAMES[d.from] || '') + ' بتتصل بيك', 'call');
+    } else if (d.state === 'active' && inCall && isCaller && d.answer && pc && !pc.remoteDescription) { await pc.setRemoteDescription(d.answer); flush(); }
+    else if (d.state === 'ended') { if (inCall && d.cid === cid) endCall('remote'); else if (inc && d.cid === inc.cid) { ringing(false); inc = null; $('cl').style.display = 'none'; } }
+  }));
+}
+$('bcl').onclick = () => startCall('audio'); $('bcv').onclick = () => startCall('video');
+$('cla').onclick = acceptCall; $('cld').onclick = () => inc ? declineCall(inc) : endCall('me');
+$('clm').onclick = e => { const t = ls && ls.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; e.target.textContent = t.enabled ? '🎙️' : '🔇'; } };
+$('clc').onclick = e => { const t = ls && ls.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; e.target.textContent = t.enabled ? '📷' : '🚫'; } };
 const vcache = new Map();
 let replyTo = null;
 function clearReply(){ replyTo = null; $('rb').style.display = 'none'; }
@@ -291,7 +392,7 @@ async function delMsg(id, m){
   if (!confirm('تمسح الرسالة للطرفين؟')) return;
   const D = firebase.firestore.FieldValue.delete();
   try {
-    if (m.type === 'video' && m.vid) { const s = await db.collection('blobs').doc(m.vid).collection('p').get(); const bt = db.batch(); s.docs.forEach(d => bt.delete(d.ref)); await bt.commit(); }
+    if ((m.type === 'video' || m.type === 'call') && m.vid) { const s = await db.collection('blobs').doc(m.vid).collection('p').get(); const bt = db.batch(); s.docs.forEach(d => bt.delete(d.ref)); await bt.commit(); }
     await db.collection('messages').doc(id).update({deleted:true, text:D, data:D, audio:D, poster:D, reactions:D, reply:D});
   } catch(e){ alert('فشل الحذف'); }
 }
@@ -389,6 +490,8 @@ function start(){
       else if (m.type === 'audio') { const a = document.createElement('audio'); a.controls = true; a.src = m.data; el.appendChild(a); }
       else if (m.type === 'video') { el.appendChild(videoEl(m)); }
       else if (m.type === 'asticker') { const b = document.createElement('button'); b.className='asb'; b.textContent = '🔊 ' + (m.label||'صوت'); b.onclick = () => new Audio(m.data).play(); el.appendChild(b); }
+      else if (m.type === 'call') { const t = document.createElement('div'); t.textContent = (m.dur ? '📞 مكالمة ' : '📵 مكالمة ') + (m.kind === 'video' ? 'فيديو' : 'صوتية') + (m.dur ? ' • ' + Math.floor(m.dur/60) + ':' + String(m.dur%60).padStart(2,'0') : ' (لم يتم الرد)'); el.appendChild(t);
+        if (m.vid) { const b = document.createElement('button'); b.className = 'asb'; b.textContent = '▶ تشغيل التسجيل'; b.onclick = async () => { b.textContent = '...'; try { const u = await loadVideo(m); const v = document.createElement(m.kind === 'video' ? 'video' : 'audio'); v.controls = true; v.playsInline = true; v.src = u; b.replaceWith(v); v.play().catch(()=>{}); } catch(e){ b.textContent = '⚠️'; } }; el.appendChild(b); } }
       else if (m.type === 'vsticker') { const v = document.createElement('video'); v.className='vs'; v.src = m.data; v.loop = true; v.playsInline = true; if (m.snd) { v.poster = m.poster||''; v.onclick = () => { v.muted = false; v.paused ? v.play() : v.pause(); }; } else { v.muted = true; v.autoplay = true; } el.appendChild(v); }
       else if (m.type === 'sticker') { if (m.emoji){const s=document.createElement('div');s.className='em';s.textContent=m.emoji;el.appendChild(s);} else {const i=new Image();i.src=m.data;el.appendChild(i);} }
       if (m.deleted) { el.textContent = '🚫 تم حذف هذه الرسالة'; el.style.opacity = '.6'; el.className = 'm' + (mine?' me':''); }
@@ -409,7 +512,7 @@ function start(){
     }
   };
   window.renderMsgs = renderMsgs;
-  unsubs.push(db.collection('messages').orderBy('ts').limitToLast(200).onSnapshot(snap => { lastSnap = snap; if (playing()) { needRender = true; return; } renderMsgs(snap); }, e => { $('msgs').textContent = 'خطأ: ' + e.message; }));
+  unsubs.push(db.collection('messages').orderBy('ts').limitToLast(200).onSnapshot(snap => { notifyNew(snap); lastSnap = snap; if (playing()) { needRender = true; return; } renderMsgs(snap); }, e => { $('msgs').textContent = 'خطأ: ' + e.message; }));
 
   // typing + presence
   unsubs.push(db.collection('presence').doc(key(other)).onSnapshot(s => {
@@ -423,6 +526,7 @@ function start(){
   document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') db.collection('messages').where('from','==',other).where('read','==',false).get().then(s=>{const b=db.batch();s.docs.forEach(d=>b.update(d.ref,{read:true}));return b.commit()}).catch(()=>{}); });
 
   loadStickers();
+  firstSnap = true; initCalls();
   db.collection('settings').doc(key(me)).get().then(d => { if (d.exists) { try { S = Object.assign(S, JSON.parse(d.data().s)); localStorage.setItem('cs', JSON.stringify(S)); applyS(); } catch(e){} } }).catch(()=>{});
 }
 
