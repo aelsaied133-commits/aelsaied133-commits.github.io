@@ -58,6 +58,12 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
 #ovb,#pvb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #pvimg{max-width:100%;max-height:45%;border-radius:10px}
 #pvcap{width:100%;max-width:400px;padding:10px 14px;border-radius:12px;border:0;font:inherit}
+
+.vs{width:150px;height:150px;object-fit:contain;border-radius:10px;display:block}
+#ed{display:none;position:fixed;inset:0;background:#000d;z-index:30;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;color:#fff}
+#edc{width:min(300px,80vw);height:min(300px,80vw);background:repeating-conic-gradient(#888 0 25%,#aaa 0 50%) 0 0/20px 20px;border-radius:10px;touch-action:none}
+#ed input[type=text]{width:min(300px,80vw);padding:9px;border-radius:10px;border:0;font:inherit}
+#sticks video{width:64px;height:64px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -90,6 +96,10 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="sfile" accept="image/*" hidden>
   <input type="file" id="vfile" accept="video/*" hidden>
+  <div id="ed"><canvas id="edc" width="512" height="512"></canvas>
+    <input type="text" id="edt" placeholder="كتابة على الستيكر (اختياري)">
+    <div style="display:flex;gap:10px;align-items:center">🔍<input type="range" id="edz" min="20" max="400" value="100"><input type="color" id="edcol" value="#ffffff"></div>
+    <div style="display:flex;gap:10px"><button class="gbtn" id="edok" style="background:#0b6b5c;color:#fff">حفظ الستيكر</button><button class="gbtn" id="edx">إلغاء</button></div></div>
   <div id="ov"><div id="ovt"></div><div id="ovb"></div></div>
   <div id="pv">
     <img id="pvimg">
@@ -99,6 +109,7 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -150,7 +161,7 @@ const key = e => e.replace(/[^a-z0-9]/gi,'_');
 
 const vcache = new Map();
 let lastSnap = null, needRender = false;
-const playing = () => [...$('msgs').querySelectorAll('audio,video')].some(m => !m.paused && !m.ended);
+const playing = () => [...$('msgs').querySelectorAll('audio,video')].some(m => !m.paused && !m.ended && !m.loop);
 ['pause','ended'].forEach(ev => document.addEventListener(ev, () => { if (needRender && !playing()) { needRender = false; if (typeof renderMsgs === 'function' && lastSnap) renderMsgs(lastSnap); } }, true));
 const readDU = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
 function ov(text, labels){ return new Promise(res => { $('ovt').textContent = text; $('ovb').innerHTML=''; labels.forEach((l,i) => { const b = document.createElement('button'); b.className='gbtn'; b.textContent=l; b.onclick=()=>{ $('ov').style.display='none'; res(i); }; $('ovb').appendChild(b); }); $('ov').style.display='flex'; }); }
@@ -185,20 +196,20 @@ async function loadVideo(m){
   const b = await (await fetch(s.docs.map(d => d.data().d).join(''))).blob();
   const u = URL.createObjectURL(b); vcache.set(m.vid, u); return u;
 }
-function transcode(file, onp){
+function transcode(file, onp, o = {}){
   return new Promise((res, rej) => {
     const v = document.createElement('video'); v.src = URL.createObjectURL(file); v.playsInline = true; v.preload = 'auto';
     v.onerror = () => rej(new Error('الفيديو ده مش مدعوم'));
     v.onloadedmetadata = async () => {
-      if (v.duration > 60) return rej(new Error('أقصى مدة للفيديو 60 ثانية'));
-      const sc = Math.min(1, 480/Math.max(v.videoWidth, v.videoHeight));
+      if (v.duration > (o.dur||60)) return rej(new Error('أقصى مدة للفيديو ' + (o.dur||60) + ' ثانية'));
+      const sc = Math.min(1, (o.max||480)/Math.max(v.videoWidth, v.videoHeight));
       const w = Math.max(2, Math.round(v.videoWidth*sc/2)*2), h = Math.max(2, Math.round(v.videoHeight*sc/2)*2);
       const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
       const ac = new (window.AudioContext||window.webkitAudioContext)(); const dest = ac.createMediaStreamDestination();
-      ac.createMediaElementSource(v).connect(dest);
-      const stream = new MediaStream([...c.captureStream(24).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      if (o.audio !== false) ac.createMediaElementSource(v).connect(dest); else v.muted = true;
+      const stream = new MediaStream([...c.captureStream(24).getVideoTracks(), ...(o.audio !== false ? dest.stream.getAudioTracks() : [])]);
       const mt = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-      const mr = new MediaRecorder(stream, {...(mt?{mimeType:mt}:{}), videoBitsPerSecond:450000, audioBitsPerSecond:32000});
+      const mr = new MediaRecorder(stream, {...(mt?{mimeType:mt}:{}), videoBitsPerSecond:o.vbps||450000, audioBitsPerSecond:32000});
       const ch = []; mr.ondataavailable = e => e.data.size && ch.push(e.data);
       let poster = '', raf;
       const draw = () => { g.drawImage(v,0,0,w,h); if (!poster && v.currentTime > 0.2) poster = c.toDataURL('image/jpeg',0.5); onp(Math.round(v.currentTime/v.duration*100)); if (!v.ended) raf = requestAnimationFrame(draw); };
@@ -226,14 +237,15 @@ function start(){
       const mine = m.from === me;
       if (!mine && !m.read) unread.push(doc.ref);
       const el = document.createElement('div');
-      el.className = 'm' + (mine?' me':'') + (m.type==='sticker'?' st':'');
+      el.className = 'm' + (mine?' me':'') + ((m.type==='sticker'||m.type==='vsticker')?' st':'');
       if (m.type === 'text') el.textContent = m.text;
       else if (m.type === 'image') { const i = new Image(); i.className='pic'; i.src = m.data; i.onclick = () => window.open(m.data); el.appendChild(i); if(m.audio){const a=document.createElement('audio');a.controls=true;a.src=m.audio;el.appendChild(a);} if(m.text){const t=document.createElement('div');t.textContent=m.text;el.appendChild(t);} }
       else if (m.type === 'audio') { const a = document.createElement('audio'); a.controls = true; a.src = m.data; el.appendChild(a); }
       else if (m.type === 'video') { el.appendChild(videoEl(m)); }
       else if (m.type === 'asticker') { const b = document.createElement('button'); b.className='asb'; b.textContent = '🔊 ' + (m.label||'صوت'); b.onclick = () => new Audio(m.data).play(); el.appendChild(b); }
+      else if (m.type === 'vsticker') { const v = document.createElement('video'); v.className='vs'; v.src = m.data; v.loop = true; v.playsInline = true; if (m.snd) { v.poster = m.poster||''; v.onclick = () => { v.muted = false; v.paused ? v.play() : v.pause(); }; } else { v.muted = true; v.autoplay = true; } el.appendChild(v); }
       else if (m.type === 'sticker') { if (m.emoji){const s=document.createElement('div');s.className='em';s.textContent=m.emoji;el.appendChild(s);} else {const i=new Image();i.src=m.data;el.appendChild(i);} }
-      if (m.type !== 'sticker'){
+      if (m.type !== 'sticker' && m.type !== 'vsticker'){
         const mt = document.createElement('div'); mt.className = 'meta';
         mt.innerHTML = fmtT(d) + (mine ? ' <span class="tick '+(m.read?'r':'')+'">'+(m.read?'✓✓':'✓')+'</span>' : '');
         el.appendChild(mt);
@@ -342,38 +354,94 @@ let myStickers = [];
 function loadStickers(){
   unsubs.push(db.collection('stickers').onSnapshot(s => { myStickers = s.docs.map(d => ({id:d.id, ...d.data()})); renderSticks(); }));
 }
+function stEl(s, close){
+  let el;
+  if (s.kind === 'audio') { el = document.createElement('button'); el.className='asb'; el.textContent = '🔊 ' + (s.label||'صوت'); el.onclick = () => { send({type:'asticker', data:s.data, label:s.label||'صوت'}); close(); }; }
+  else if (s.kind === 'vid' || s.kind === 'vids') { el = document.createElement('video'); el.src = s.data; el.muted = true; el.loop = true; el.autoplay = true; el.playsInline = true; el.onclick = () => { send({type:'vsticker', data:s.data, snd:s.kind==='vids', poster:s.poster||''}); close(); }; }
+  else { el = new Image(); el.src = s.data; el.onclick = () => { send({type:'sticker', data:s.data}); close(); }; }
+  const del = () => { if (confirm('تمسح الستيكر ده؟')) db.collection('stickers').doc(s.id).delete(); };
+  let t; el.ontouchstart = () => t = setTimeout(del, 700); el.ontouchend = () => clearTimeout(t); el.oncontextmenu = ev => { ev.preventDefault(); del(); };
+  return el;
+}
 function renderSticks(){
-  const p = $('sticks');
-  p.innerHTML = '<h4>إيموجي كبير</h4><div class="g" id="eg"></div><h4>ستيكراتنا <button id="addst" class="lk">+ صورة/GIF</button> <button id="addas" class="lk">+ صوت</button></h4><div class="g" id="cg"></div>';
-  const close = () => { p.style.display='none'; };
+  const p = $('sticks'); const close = () => { p.style.display='none'; };
+  p.innerHTML = '<h4>إيموجي كبير</h4><div class="g" id="eg"></div><h4><button id="addst" class="lk">+ إضافة ستيكر</button> <span style="font-weight:400">(ضغطة مطوّلة للمسح)</span></h4><div id="cg"></div>';
   EMO.forEach(e => { const b = document.createElement('button'); b.textContent = e; b.onclick = () => { send({type:'sticker', emoji:e}); close(); }; $('eg').appendChild(b); });
-  myStickers.forEach(s => {
-    let el;
-    if (s.kind === 'audio') { el = document.createElement('button'); el.className='asb'; el.textContent = '🔊 ' + (s.label||'صوت'); el.onclick = () => { send({type:'asticker', data:s.data, label:s.label||'صوت'}); close(); }; }
-    else { el = new Image(); el.src = s.data; el.onclick = () => { send({type:'sticker', data:s.data}); close(); }; }
-    const del = () => { if (confirm('تمسح الستيكر ده؟')) db.collection('stickers').doc(s.id).delete(); };
-    let t; el.ontouchstart = () => t = setTimeout(del, 700); el.ontouchend = () => clearTimeout(t); el.oncontextmenu = ev => { ev.preventDefault(); del(); };
-    $('cg').appendChild(el);
-  });
-  $('addst').onclick = () => $('sfile').click();
-  $('addas').onclick = async () => {
-    try {
-      const r = await recorder(8000);
-      const k = await ov('🎤 بيسجّل... اضغط "تم" لما تخلص (حد أقصى 8 ثواني)', ['تم ✅','إلغاء']);
-      const d = await r.stop(); if (k !== 0 || !d) return;
-      const label = prompt('اسم الستيكر؟', 'صوت') || 'صوت';
-      await db.collection('stickers').add({kind:'audio', data:d, label, by:me});
-    } catch(e){ alert('اسمح للتطبيق بالميكروفون'); }
-  };
+  const packs = {}; myStickers.forEach(s => { const k = s.pack || (s.kind==='audio' ? 'صوتيات' : 'ستيكراتنا'); (packs[k] = packs[k] || []).push(s); });
+  Object.entries(packs).forEach(([k, list]) => { const h = document.createElement('h4'); h.textContent = k; const g = document.createElement('div'); g.className='g'; list.forEach(s => g.appendChild(stEl(s, close))); $('cg').append(h, g); });
+  $('addst').onclick = addMenu;
 }
 $('bst').onclick = () => { const p=$('sticks'); p.style.display = p.style.display==='block'?'none':'block'; };
-$('sfile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value=''; if(!f) return;
-  let d;
-  if ((f.type === 'image/gif' || f.type === 'image/webp') && f.size < 600000) d = await readDU(f);
-  else if (f.type === 'image/gif') { alert('الـ GIF كبير، لازم يكون أقل من 600 كيلوبايت'); return; }
-  else d = await resize(f, 256, 'image/webp', 0.85);
-  await db.collection('stickers').add({kind:'img', data:d, by:me});
+function pick(accept, multi, cb){ const i = $('sfile'); i.accept = accept; i.multiple = multi; i.onchange = e => { const f = [...e.target.files]; e.target.value=''; if (f.length) cb(f); }; i.click(); }
+async function addMenu(){
+  const k = await ov('إضافة ستيكر', ['🖼️ صورة ثابتة (تعديل)','🎞️ متحرك / ستيكرات واتساب','🎬 فيديو (بدون صوت)','🎬 فيديو بصوت','🔊 صوت','إلغاء']);
+  if (k === 0) pick('image/*', false, f => edOpen(f[0]));
+  else if (k === 1) pick('.webp,.gif,.png,.jpg,.jpeg,.wastickers,.zip,image/*', true, importFiles);
+  else if (k === 2 || k === 3) pick('video/*', false, f => addVid(f[0], k === 3));
+  else if (k === 4) addAudio();
+}
+async function addAudio(){
+  try {
+    const r = await recorder(8000);
+    const k = await ov('🎤 بيسجّل... اضغط "تم" لما تخلص (حد أقصى 8 ثواني)', ['تم ✅','إلغاء']);
+    const d = await r.stop(); if (k !== 0 || !d) return;
+    const label = prompt('اسم الستيكر؟', 'صوت') || 'صوت';
+    await db.collection('stickers').add({kind:'audio', data:d, label, pack:'صوتيات', by:me});
+  } catch(e){ alert('اسمح للتطبيق بالميكروفون'); }
+}
+async function addVid(f, snd){
+  try {
+    ovShow('جاري التجهيز... 0%');
+    const r = await transcode(f, p => ovShow('جاري التجهيز... ' + p + '%'), {max:320, dur:6, audio:snd, vbps:300000});
+    const d = await readDU(r.blob); if (d.length > 850000) throw new Error('الفيديو كبير، جرّب فيديو أقصر');
+    await db.collection('stickers').add({kind: snd ? 'vids' : 'vid', data:d, poster:r.poster, pack:'فيديو', by:me});
+  } catch(e){ alert(e.message || 'فشل'); }
+  ovHide();
+}
+async function importFiles(files){
+  let ok = 0, skip = 0;
+  try {
+    for (const f of files) {
+      const n = f.name.toLowerCase();
+      if (n.endsWith('.wastickers') || n.endsWith('.zip')) {
+        const z = await JSZip.loadAsync(f); const tf = z.file(/title\.txt$/i)[0];
+        const title = tf ? ((await tf.async('string')).trim() || 'واتساب') : (f.name.replace(/\.\w+$/,'') || 'واتساب');
+        for (const e of z.file(/\.webp$/i).slice(0, 30)) {
+          ovShow('جاري الاستيراد... ' + (ok+skip+1));
+          const d = await readDU(new Blob([await e.async('arraybuffer')], {type:'image/webp'}));
+          if (d.length > 850000) { skip++; continue; }
+          await db.collection('stickers').add({kind:'img', data:d, pack:title, by:me}); ok++;
+        }
+      } else if ((f.type === 'image/gif' || f.type === 'image/webp') && f.size < 600000) {
+        await db.collection('stickers').add({kind:'img', data:await readDU(f), pack:'مستورد', by:me}); ok++;
+      } else if (f.type.startsWith('image/') && f.type !== 'image/gif') {
+        await db.collection('stickers').add({kind:'img', data:await resize(f, 512, 'image/webp', 0.85), pack:'مستورد', by:me}); ok++;
+      } else skip++;
+    }
+  } catch(e){ alert('حصل خطأ في الاستيراد'); }
+  ovHide(); alert('تم استيراد ' + ok + ' ستيكر' + (skip ? ' (واتخطّى ' + skip + ' لأنهم كبار)' : ''));
+}
+// static sticker editor
+let ed = {img:null, fit:1, x:0, y:0};
+function edDraw(){
+  const c = $('edc'), g = c.getContext('2d'); g.clearRect(0,0,512,512); if (!ed.img) return;
+  const sc = ed.fit * $('edz').value / 100, w = ed.img.width*sc, h = ed.img.height*sc;
+  g.drawImage(ed.img, 256 - w/2 + ed.x, 256 - h/2 + ed.y, w, h);
+  const t = $('edt').value.trim();
+  if (t) { g.font = 'bold 60px sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#000'; g.fillStyle = $('edcol').value; g.strokeText(t, 256, 470, 480); g.fillText(t, 256, 470, 480); }
+}
+function edOpen(f){
+  const i = new Image(); i.onload = () => { ed = {img:i, fit:Math.min(512/i.width, 512/i.height), x:0, y:0}; $('edz').value = 100; $('edt').value=''; $('ed').style.display='flex'; edDraw(); }; i.src = URL.createObjectURL(f);
+}
+['edz','edt','edcol'].forEach(i => $(i).addEventListener('input', edDraw));
+(function(){ const c = $('edc'); let last = null;
+  c.addEventListener('pointerdown', e => { last = e; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!last) return; const k = 512 / c.getBoundingClientRect().width; ed.x += (e.clientX-last.clientX)*k; ed.y += (e.clientY-last.clientY)*k; last = e; edDraw(); });
+  c.addEventListener('pointerup', () => last = null); })();
+$('edx').onclick = () => { $('ed').style.display='none'; };
+$('edok').onclick = async () => {
+  let d = $('edc').toDataURL('image/webp', 0.85); if (d.length > 700000) d = $('edc').toDataURL('image/webp', 0.6);
+  $('ed').style.display='none'; await db.collection('stickers').add({kind:'img', data:d, pack:'ستيكراتنا', by:me});
 };
 
 // voice
