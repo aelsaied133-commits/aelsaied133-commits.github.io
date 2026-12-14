@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b6b5c">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Amiri:wght@400;700&family=Almarai:wght@400;700&display=swap" rel="stylesheet">
 <title>شات إحنا الاتنين</title>
 <style>
 :root{--bg:#efeae2;--bar:#0b6b5c;--me:#d9fdd3;--them:#fff;--txt:#111;--sub:#667781;--panel:#f0f2f5}
@@ -75,11 +76,33 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
 #shb button{background:var(--them);color:var(--txt);padding:12px;border-radius:10px;font-size:16px}
 #shb .rr{display:flex;justify-content:space-around}
 #shb .rr button{font-size:28px;background:none;padding:4px}
+
+#msgs{scroll-behavior:smooth;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#msgs .m,#txt{font-family:var(--mf,inherit);font-size:var(--ms,16px)}
+.m{color:var(--thT,var(--txt))}.m.me{color:var(--meT,var(--txt))}
+body[data-b=soft] .m{border-radius:20px}
+body[data-b=square] .m{border-radius:3px}
+body[data-b=glass] .m{background:color-mix(in srgb,var(--them) 55%,transparent);backdrop-filter:blur(8px);border:1px solid #fff4}
+body[data-b=glass] .m.me{background:color-mix(in srgb,var(--me) 60%,transparent)}
+body[data-b=outline] .m{background:transparent;border:2px solid var(--sub);box-shadow:none}
+body[data-b=outline] .m.me{border-color:var(--bar)}
+body[data-b=grad] .m.me{background:linear-gradient(135deg,var(--bar),var(--me));color:#fff}
+.m.st{background:none!important;border:0!important;backdrop-filter:none!important;box-shadow:none!important}
+#st{display:none;position:fixed;inset:0;z-index:28;background:var(--bg);color:var(--txt);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 14px 30px}
+#st h4{margin:16px 0 6px;font-size:13px;color:var(--sub)}
+#st .g{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:var(--panel);color:var(--txt);padding:8px 14px;border-radius:18px;font-size:14px;border:2px solid transparent}
+.chip.on{border-color:var(--bar);font-weight:700}
+.sw{width:42px;height:42px;border-radius:50%;border:2px solid #0003}
+.sw.on{outline:3px solid var(--bar)}
+#pvw{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:12px;min-height:110px}
+#dn{display:none;position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;background:var(--bar);color:#fff;z-index:5;box-shadow:0 2px 6px #0005}
 </style>
 </head>
 <body>
 
-<div id="login">
+<div id="splash" style="position:fixed;inset:0;display:grid;place-items:center;font-size:64px;background:#0b6b5c;z-index:50">💬</div>
+<div id="login" style="display:none">
   <div style="font-size:56px">💬</div>
   <h1>شات إحنا الاتنين</h1>
   <button class="gbtn" id="gin">الدخول بحساب Google</button>
@@ -92,7 +115,7 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
     <div class="av" id="hav">💚</div>
     <div><div class="nm" id="hnm">...</div><div class="st" id="hst"></div></div>
     <div class="sp"></div>
-    <span id="ver" style="font-size:10px;opacity:.6"></span><button id="bsq" style="font-size:18px">🔍</button><button id="bex" style="font-size:18px">💾</button><button id="out">خروج</button>
+    <button id="bse" style="font-size:18px">⚙️</button><span id="ver" style="font-size:10px;opacity:.6"></span><button id="bsq" style="font-size:18px">🔍</button><button id="bex" style="font-size:18px">💾</button><button id="out">خروج</button>
   </header>
   <div id="sqb" style="display:none;padding:6px 10px;background:var(--panel)"><input id="sq" placeholder="بحث في الرسايل" style="width:100%;padding:8px 12px;border:0;border-radius:18px;font:inherit;background:var(--them);color:var(--txt)"></div>
   <div id="msgs"></div>
@@ -110,6 +133,8 @@ header button{background:none;color:#fff;font-size:13px;opacity:.85}
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="sfile" accept="image/*" hidden>
   <input type="file" id="vfile" accept="video/*" hidden>
+  <div id="st"></div>
+  <button id="dn">⬇</button>
   <div id="sh"><div id="shb"></div></div>
   <div id="ed"><canvas id="edc" width="512" height="512"></canvas>
     <input type="text" id="edt" placeholder="كتابة على الستيكر (اختياري)">
@@ -143,7 +168,7 @@ const NAMES = {"aelsaied673@gmail.com":"أحمد","alaaaiman316@gmail.com":"خط
 /* ============================== */
 
 const $ = id => document.getElementById(id);
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 $('ver').textContent = 'v' + APP_VERSION; $('ver2').textContent = 'v' + APP_VERSION;
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
@@ -158,7 +183,9 @@ $('gin').onclick = async () => {
 };
 $('out').onclick = () => auth.signOut();
 
+auth.getRedirectResult().catch(e => { $('err').textContent = 'تعذّر الدخول: ' + e.code; });
 auth.onAuthStateChanged(u => {
+  $('splash').style.display = 'none';
   unsubs.forEach(f => f()); unsubs = [];
   if (!u) { $('app').style.display = 'none'; $('login').style.display = 'flex'; return; }
   const email = (u.email||'').toLowerCase();
@@ -176,6 +203,56 @@ const fmtT = d => d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}
 const fmtD = d => d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 const key = e => e.replace(/[^a-z0-9]/gi,'_');
 
+const THEMES = {
+  green:{bg:'#efeae2',bar:'#0b6b5c',me:'#d9fdd3',them:'#ffffff',txt:'#111111',sub:'#667781',panel:'#f0f2f5'},
+  dark:{bg:'#0b141a',bar:'#1f2c34',me:'#005c4b',them:'#202c33',txt:'#e9edef',sub:'#8696a0',panel:'#1f2c34'},
+  rose:{bg:'#fff0f3',bar:'#c2185b',me:'#ffd0dc',them:'#ffffff',txt:'#3b1020',sub:'#9c6b78',panel:'#ffe3ea'},
+  ocean:{bg:'#e8f4fd',bar:'#0d6efd',me:'#cfe5ff',them:'#ffffff',txt:'#0b1f33',sub:'#5b7690',panel:'#d8ebfa'},
+  purple:{bg:'#120d24',bar:'#2a1f4d',me:'#5b3fb5',them:'#241a42',txt:'#efe9ff',sub:'#a79bc9',panel:'#241a42'},
+  sand:{bg:'#f6efe2',bar:'#8a5a2b',me:'#f1dcb8',them:'#fffaf0',txt:'#2b1d0e',sub:'#8c7a62',panel:'#eadfca'}
+};
+const TN = [['auto','تلقائي'],['green','أخضر'],['dark','ليلي'],['rose','وردي'],['ocean','أزرق'],['purple','بنفسجي'],['sand','رملي']];
+const FONTS = {sys:'', Cairo:"'Cairo',sans-serif", Tajawal:"'Tajawal',sans-serif", Amiri:"'Amiri',serif", Almarai:"'Almarai',sans-serif"};
+const BN = [['round','عادي'],['soft','دائري'],['square','حاد'],['glass','زجاجي'],['outline','إطار'],['grad','متدرّج']];
+const PBG = ['#efeae2','#ffffff','#101820','#fde2e4','#d0f0ff','#e2ffe5','#fff7cc'].map(c => 'c:' + c).concat(['linear-gradient(160deg,#a18cd1,#fbc2eb)','linear-gradient(160deg,#0f2027,#2c5364)','linear-gradient(160deg,#ff9a9e,#fad0c4)','linear-gradient(160deg,#84fab0,#8fd3f4)','linear-gradient(160deg,#fddb92,#d1fdff)','linear-gradient(160deg,#232526,#414345)'].map(g => 'g:' + g));
+let S = {theme:'auto', bg:'n', font:'sys', size:16, b:'round', meC:'', thC:''};
+try { S = Object.assign(S, JSON.parse(localStorage.getItem('cs') || '{}')); } catch(e){}
+const lum = h => { const n = parseInt(h.slice(1), 16); return (0.299*(n>>16) + 0.587*((n>>8)&255) + 0.114*(n&255)) / 255; };
+function bgCss(b){ return !b || b === 'n' ? '' : b[0] === 'i' ? 'linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)), url("' + b.slice(2) + '") center/cover' : b.slice(2); }
+function applyS(){
+  const r = document.documentElement.style, t = THEMES[S.theme];
+  ['bg','bar','me','them','txt','sub','panel'].forEach(k => t ? r.setProperty('--' + k, t[k]) : r.removeProperty('--' + k));
+  document.querySelector('meta[name=theme-color]').content = t ? t.bar : '#0b6b5c';
+  [['meC','me','meT'],['thC','them','thT']].forEach(([a,v,tv]) => { if (S[a]) { r.setProperty('--' + v, S[a]); r.setProperty('--' + tv, lum(S[a]) > 0.6 ? '#111' : '#fff'); } else r.removeProperty('--' + tv); });
+  r.setProperty('--mf', FONTS[S.font] || 'inherit'); r.setProperty('--ms', S.size + 'px');
+  document.body.dataset.b = S.b; $('msgs').style.background = bgCss(S.bg);
+}
+let svT; function saveS(){ localStorage.setItem('cs', JSON.stringify(S)); clearTimeout(svT); svT = setTimeout(() => { if (me) db.collection('settings').doc(key(me)).set({s:JSON.stringify(S)}).catch(()=>{}); }, 600); }
+function openSettings(){
+  const chips = (k, l, f) => l.map(([v, n]) => '<button class="chip ' + (S[k] === v ? 'on' : '') + '" data-k="' + k + '" data-v="' + v + '"' + (f ? ' style="font-family:' + (FONTS[v]||'inherit') + '"' : '') + '>' + n + '</button>').join('');
+  const cur = S.meC || (THEMES[S.theme] || {me:'#d9fdd3'}).me, cur2 = S.thC || (THEMES[S.theme] || {them:'#ffffff'}).them;
+  $('st').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">⚙️ الإعدادات</b><button class="chip" id="stx">إغلاق</button></div>' +
+    '<h4>الثيم</h4><div class="g">' + chips('theme', TN) + '</div>' +
+    '<h4>الخلفية</h4><div class="g"><button class="chip ' + (S.bg === 'n' ? 'on' : '') + '" data-k="bg" data-v="n">بدون</button>' + PBG.map((b, i) => '<button class="sw ' + (S.bg === b ? 'on' : '') + '" data-i="' + i + '" style="background:' + b.slice(2) + '"></button>').join('') + '<button class="chip" id="bgu">🖼️ صورة من المعرض</button></div>' +
+    '<h4>الخط</h4><div class="g">' + chips('font', [['sys','النظام'],['Cairo','Cairo'],['Tajawal','Tajawal'],['Amiri','Amiri'],['Almarai','Almarai']], 1) + '</div>' +
+    '<div class="g" style="margin-top:8px">حجم الخط <input type="range" id="fsz" min="13" max="26" value="' + S.size + '"> <span id="fsv">' + S.size + '</span></div>' +
+    '<h4>شكل الرسايل</h4><div class="g">' + chips('b', BN) + '</div>' +
+    '<h4>ألوان الفقاعات</h4><div class="g">رسايلي <input type="color" id="cme" value="' + cur + '"> رسايلها <input type="color" id="cth" value="' + cur2 + '"> <button class="chip" id="crs">رجوع للأصل</button></div>' +
+    '<h4>معاينة</h4><div id="pvw"><div class="m">أهلاً 👋 دي رسالة منها</div><div class="m me">وده شكل رسايلي</div></div>';
+  $('pvw').style.background = bgCss(S.bg);
+  $('stx').onclick = () => { $('st').style.display = 'none'; };
+  $('bgu').onclick = () => pick('image/*', false, async f => { let d = await resize(f[0], 1000, 'image/jpeg', 0.6); if (d.length > 450000) d = await resize(f[0], 700, 'image/jpeg', 0.5); S.bg = 'i:' + d; saveS(); applyS(); openSettings(); });
+  $('crs').onclick = () => { S.meC = S.thC = ''; saveS(); applyS(); openSettings(); };
+  $('cme').oninput = e => { S.meC = e.target.value; saveS(); applyS(); $('pvw').style.background = bgCss(S.bg); };
+  $('cth').oninput = e => { S.thC = e.target.value; saveS(); applyS(); };
+  $('fsz').oninput = e => { S.size = +e.target.value; $('fsv').textContent = S.size; saveS(); applyS(); };
+  $('st').style.display = 'block';
+}
+$('st').addEventListener('click', e => { const b = e.target.closest('[data-k],[data-i]'); if (!b) return; if (b.dataset.i) S.bg = PBG[+b.dataset.i]; else S[b.dataset.k] = b.dataset.v; saveS(); applyS(); openSettings(); });
+$('bse').onclick = openSettings;
+$('msgs').addEventListener('scroll', () => { const m = $('msgs'); $('dn').style.display = m.scrollHeight - m.scrollTop - m.clientHeight > 300 ? 'block' : 'none'; });
+$('dn').onclick = () => { const m = $('msgs'); m.scrollTop = m.scrollHeight; };
+applyS();
 const vcache = new Map();
 let replyTo = null;
 function clearReply(){ replyTo = null; $('rb').style.display = 'none'; }
@@ -346,6 +423,7 @@ function start(){
   document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') db.collection('messages').where('from','==',other).where('read','==',false).get().then(s=>{const b=db.batch();s.docs.forEach(d=>b.update(d.ref,{read:true}));return b.commit()}).catch(()=>{}); });
 
   loadStickers();
+  db.collection('settings').doc(key(me)).get().then(d => { if (d.exists) { try { S = Object.assign(S, JSON.parse(d.data().s)); localStorage.setItem('cs', JSON.stringify(S)); applyS(); } catch(e){} } }).catch(()=>{});
 }
 
 function send(obj){
